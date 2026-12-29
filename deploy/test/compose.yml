@@ -1,6 +1,6 @@
-# Services for local development and testing. Noodle itself runs from Gradle against these
-# and creates its bucket on startup when it is missing.
-name: noodle
+# Services for local development and testing. Noodle itself runs from Gradle against these.
+# Noodle never creates its bucket, so s3-init does it here.
+name: noodle-test
 
 services:
   postgres:
@@ -31,6 +31,25 @@ services:
       - "127.0.0.1:9001:9001"
     volumes:
       - s3:/data
+
+  # creates the bucket and exits; the store may still be starting, so it retries
+  s3-init:
+    image: amazon/aws-cli:latest
+    depends_on:
+      - s3
+    environment:
+      AWS_ACCESS_KEY_ID: noodle
+      AWS_SECRET_ACCESS_KEY: noodle-secret
+      AWS_DEFAULT_REGION: us-east-1
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        for attempt in $$(seq 1 30); do
+          aws --endpoint-url http://s3:9000 s3api head-bucket --bucket noodle 2>/dev/null && exit 0
+          aws --endpoint-url http://s3:9000 s3 mb s3://noodle && exit 0
+          sleep 1
+        done
+        exit 1
 
 volumes:
   postgres:

@@ -1,0 +1,38 @@
+package io.canvasmc.noodle.exception;
+
+import java.util.Locale;
+import org.jspecify.annotations.NullMarked;
+import org.springframework.http.HttpStatus;
+
+/**
+ * Every error the API answers with. Clients tell errors apart by {@link #code()}, the message is for people.
+ */
+@NullMarked
+public enum ErrorCode {
+
+    INVALID_REQUEST(HttpStatus.BAD_REQUEST),
+    NOT_FOUND(HttpStatus.NOT_FOUND),
+    UNKNOWN_SETTING(HttpStatus.BAD_REQUEST),
+    INVALID_SETTING(HttpStatus.BAD_REQUEST),
+    INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR);
+
+    private final HttpStatus status;
+    private final String code;
+
+    ErrorCode(final HttpStatus status) {
+        this.status = status;
+        this.code = this.name().toLowerCase(Locale.ROOT);
+    }
+
+    public HttpStatus status() {
+        return this.status;
+    }
+
+    /**
+     * @return the constant's name in lower case, like {@code invalid_request}
+     */
+    public String code() {
+        return this.code;
+    }
+
+}

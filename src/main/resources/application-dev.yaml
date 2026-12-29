@@ -1,0 +1,15 @@
+# The services of deploy/test/compose.yml. Run with: ./gradlew bootRun --args='--spring.profiles.active=dev'
+spring:
+  r2dbc:
+    url: r2dbc:postgresql://localhost:5432/noodle
+    username: noodle
+    password: noodle
+
+noodle:
+  storage:
+    type: s3
+    s3:
+      endpoint: http://localhost:9000
+      access-key: noodle
+      secret-key: noodle-secret
+      path-style: true

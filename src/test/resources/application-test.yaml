@@ -1,0 +1,6 @@
+# The database comes from the test's PostgreSQL container, blobs go to a directory under the build folder.
+noodle:
+  storage:
+    type: disk
+    disk:
+      path: build/test-storage

@@ -1,0 +1,8 @@
+.git
+.gradle
+.idea
+build
+deploy
+compose.yml
+.env
+*.md

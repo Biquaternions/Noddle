@@ -1,3 +1,34 @@
+# Deployment configuration comes from environment variables prefixed NOODLE_. Secrets have no default here: the
+# database password, the storage keys and (later) the GitHub secret and the key secret only come from the environment.
+# Everything an admin can change at runtime is not here but in the settings table.
 spring:
   application:
     name: Noodle
+  r2dbc:
+    # r2dbc:postgresql://host:5432/database. Required: without it the start fails, there is no embedded database
+    url: ${NOODLE_DATABASE_URL:}
+    username: ${NOODLE_DATABASE_USER:noodle}
+    password: ${NOODLE_DATABASE_PASSWORD:}
+
+server:
+  port: ${NOODLE_PORT:8080}
+  # The client address, scheme and host come from Forwarded or X-Forwarded-* when present, whoever sent them. Noodle
+  # must only be reachable through a reverse proxy that overwrites these headers, see deploy/Caddyfile
+  forward-headers-strategy: framework
+
+noodle:
+  storage:
+    # s3 or disk
+    type: ${NOODLE_STORAGE_TYPE:s3}
+    disk:
+      path: ${NOODLE_STORAGE_DISK_PATH:data/profiles}
+    s3:
+      # unset or empty: the default endpoint of the region (AWS)
+      endpoint: ${NOODLE_S3_ENDPOINT:}
+      region: ${NOODLE_S3_REGION:us-east-1}
+      # has to exist already, Noodle only reads, writes and deletes objects in it
+      bucket: ${NOODLE_S3_BUCKET:noodle}
+      access-key: ${NOODLE_S3_ACCESS_KEY:}
+      secret-key: ${NOODLE_S3_SECRET_KEY:}
+      # needed by most self-hosted stores
+      path-style: ${NOODLE_S3_PATH_STYLE:false}
