@@ -1,13 +1,13 @@
-package io.canvasmc.noddle;
+package io.canvasmc.noodle;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 @SpringBootApplication
-public class NoddleApplication {
+public class NoodleApplication {
 
     public static void main(String[] args) {
-        SpringApplication.run(NoddleApplication.class, args);
+        SpringApplication.run(NoodleApplication.class, args);
     }
 
 }
