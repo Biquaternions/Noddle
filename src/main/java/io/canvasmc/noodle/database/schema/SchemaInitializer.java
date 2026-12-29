@@ -12,6 +12,7 @@ import io.canvasmc.noodle.database.table.StatsDaily;
 import io.canvasmc.noodle.database.table.Tables;
 import io.canvasmc.noodle.database.table.Users;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.jooq.DSLContext;
 import org.jooq.Query;
 import org.jooq.RowCountQuery;
@@ -31,16 +32,13 @@ import reactor.core.publisher.Mono;
  * has to be dropped and created again.</p>
  */
 @NullMarked
+@RequiredArgsConstructor
 public class SchemaInitializer {
 
     // arbitrary, tells this lock apart from other advisory locks
     private static final long ADVISORY_LOCK_KEY = 0x4e4f4f444c45L; // "NOODLE"
 
     private final DSLContext dsl;
-
-    public SchemaInitializer(final DSLContext dsl) {
-        this.dsl = dsl;
-    }
 
     /**
      * @return completes once the schema is complete

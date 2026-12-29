@@ -5,6 +5,7 @@ import java.util.concurrent.CompletionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
+import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -26,6 +27,7 @@ import software.amazon.awssdk.services.s3.model.S3Exception;
  * Blobs as objects of one S3 bucket, under {@code profiles/<id>}. The client is owned by whoever created it.
  */
 @NullMarked
+@RequiredArgsConstructor
 public final class S3ProfileStorage implements ProfileStorage {
 
     public static final String NAME = "s3";
@@ -36,11 +38,6 @@ public final class S3ProfileStorage implements ProfileStorage {
 
     private final S3AsyncClient client;
     private final String bucket;
-
-    public S3ProfileStorage(final S3AsyncClient client, final String bucket) {
-        this.client = client;
-        this.bucket = bucket;
-    }
 
     @Override
     public String name() {

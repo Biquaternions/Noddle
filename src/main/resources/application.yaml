@@ -9,6 +9,10 @@ spring:
     url: ${NOODLE_DATABASE_URL:}
     username: ${NOODLE_DATABASE_USER:noodle}
     password: ${NOODLE_DATABASE_PASSWORD:}
+  docker:
+    compose:
+      # only the dev profile starts services. Left on, it would pick up the production compose.yml of this directory
+      enabled: false
 
 server:
   port: ${NOODLE_PORT:8080}

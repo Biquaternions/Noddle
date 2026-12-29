@@ -32,7 +32,9 @@ services:
     volumes:
       - s3:/data
 
-  # creates the bucket and exits; the store may still be starting, so it retries
+  # Creates the bucket; the store may still be starting, so it retries. It then stays up and reports healthy instead
+  # of exiting: Spring Boot starts these services with `docker compose up --wait`, which fails when a container exits
+  # and otherwise wouldn't wait for the bucket.
   s3-init:
     image: amazon/aws-cli:latest
     depends_on:
@@ -45,11 +47,20 @@ services:
     command:
       - |
         for attempt in $$(seq 1 30); do
-          aws --endpoint-url http://s3:9000 s3api head-bucket --bucket noodle 2>/dev/null && exit 0
-          aws --endpoint-url http://s3:9000 s3 mb s3://noodle && exit 0
+          if aws --endpoint-url http://s3:9000 s3api head-bucket --bucket noodle 2>/dev/null \
+              || aws --endpoint-url http://s3:9000 s3 mb s3://noodle; then
+            touch /tmp/bucket-ready
+            exec sleep infinity
+          fi
           sleep 1
         done
         exit 1
+    healthcheck:
+      test: ["CMD", "test", "-f", "/tmp/bucket-ready"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+    stop_grace_period: 1s
 
 volumes:
   postgres:

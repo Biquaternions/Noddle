@@ -3,6 +3,7 @@ plugins {
     id("org.springframework.boot") version "4.2.1"
     id("io.spring.dependency-management") version "1.1.7"
     id("com.google.protobuf") version "0.10.1"
+    id("io.freefair.lombok") version "9.8.3"
 }
 
 group = "io.canvasmc"
@@ -31,6 +32,8 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-validation")
     implementation("org.springframework.boot:spring-boot-starter-r2dbc")
     annotationProcessor("org.springframework.boot:spring-boot-configuration-processor")
+    // starts deploy/test/compose.yml for bootRun with the dev profile, never part of the built jar
+    developmentOnly("org.springframework.boot:spring-boot-docker-compose")
 
     // Database
     implementation("org.jooq:jooq")
@@ -45,6 +48,8 @@ dependencies {
     implementation("com.google.protobuf:protobuf-java:$protobufVersion")
     implementation("com.github.ben-manes.caffeine:caffeine")
     implementation("org.bouncycastle:bcprov-jdk18on:1.84")
+    implementation("com.bucket4j:bucket4j_jdk17-core:8.24.0")
+    implementation("com.github.seancfoley:ipaddress:5.6.2")
 
     testImplementation("org.springframework.boot:spring-boot-starter-webflux-test")
     testImplementation("org.springframework.boot:spring-boot-starter-webclient-test")

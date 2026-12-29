@@ -1,9 +1,13 @@
-# The services of deploy/test/compose.yml. Run with: ./gradlew bootRun --args='--spring.profiles.active=dev'
+# Development against the services of deploy/test/compose.yml.
+# Run with: ./gradlew bootRun --args='--spring.profiles.active=dev'
+# The services are started when they aren't running, and the database connection is taken from the postgres service.
 spring:
-  r2dbc:
-    url: r2dbc:postgresql://localhost:5432/noodle
-    username: noodle
-    password: noodle
+  docker:
+    compose:
+      enabled: true
+      file: deploy/test/compose.yml
+      # the services keep running after Noodle stops
+      lifecycle-management: start-only
 
 noodle:
   storage:

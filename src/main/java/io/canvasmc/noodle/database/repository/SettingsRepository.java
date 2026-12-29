@@ -6,6 +6,7 @@ import io.canvasmc.noodle.database.table.Settings;
 import io.canvasmc.noodle.database.table.Tables;
 import java.time.Instant;
 import java.util.Map;
+import lombok.RequiredArgsConstructor;
 import org.jooq.DSLContext;
 import org.jooq.impl.DSL;
 import org.jspecify.annotations.NullMarked;
@@ -16,15 +17,12 @@ import reactor.core.publisher.Mono;
 
 @Repository
 @NullMarked
+@RequiredArgsConstructor
 public class SettingsRepository {
 
     private static final Settings SETTINGS = Tables.SETTINGS;
 
     private final DSLContext dsl;
-
-    public SettingsRepository(final DSLContext dsl) {
-        this.dsl = dsl;
-    }
 
     public Flux<StoredSetting> findAll() {
         return Flux.from(this.dsl.select(SETTINGS.KEY, SETTINGS.VALUE).from(SETTINGS).orderBy(SETTINGS.KEY))
