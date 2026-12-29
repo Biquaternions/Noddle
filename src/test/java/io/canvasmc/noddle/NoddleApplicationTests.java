@@ -1,4 +1,4 @@
-package me.biquaternions.noddle;
+package io.canvasmc.noddle;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
