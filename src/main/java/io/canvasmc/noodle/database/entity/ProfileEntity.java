@@ -1,7 +1,10 @@
 package io.canvasmc.noodle.database.entity;
 
+import io.canvasmc.noodle.storage.StorageType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.ForeignKey;
 import jakarta.persistence.GeneratedValue;
@@ -63,8 +66,9 @@ public class ProfileEntity {
     @Column(name = "size_bytes", nullable = false)
     private long sizeBytes;
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 8)
-    private String storage;
+    private StorageType storage;
 
     @Column(name = "platform_name", nullable = false, length = 64)
     private String platformName;
