@@ -6,7 +6,7 @@ plugins {
 
 group = "io.canvasmc"
 version = "0.0.1-SNAPSHOT"
-description = "Noddle"
+description = "Noodle"
 
 java {
     toolchain {
