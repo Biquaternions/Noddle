@@ -18,4 +18,13 @@ public interface ProfileRepository extends JpaRepository<ProfileEntity, Long> {
 
     List<ProfileEntity> findByExpiresAtLessThanEqualOrderByExpiresAt(Instant now, Limit limit);
 
+    Optional<ProfileEntity> findByIdAndUserId(Long id, Long userId);
+
+    List<ProfileEntity> findByUserId(Long userId, Limit limit);
+
+    List<ProfileEntity> findByUserIdAndExpiresAtAfterOrderByIdDesc(Long userId, Instant now, Limit limit);
+
+    List<ProfileEntity> findByUserIdAndIdLessThanAndExpiresAtAfterOrderByIdDesc(
+            Long userId, Long before, Instant now, Limit limit);
+
 }
