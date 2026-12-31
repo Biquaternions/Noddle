@@ -81,6 +81,8 @@ class ProfileApiTest {
     @Autowired
     private KeyCodec keys;
 
+    private final String address = TestAddresses.next();
+
     // blobs a run before this one left behind would be taken for blobs of a refused upload
     @BeforeEach
     void emptyTheStorage() throws IOException {
@@ -117,6 +119,7 @@ class ProfileApiTest {
     private HttpRequest.Builder uploadRequest(final byte[] body) {
         return HttpRequest.newBuilder(this.uri("/v1/profiles"))
                 .header("Content-Type", ProfileController.REPORT_MEDIA_TYPE)
+                .header(TestAddresses.HEADER, this.address)
                 .POST(HttpRequest.BodyPublishers.ofByteArray(body));
     }
 
@@ -131,7 +134,8 @@ class ProfileApiTest {
     }
 
     private HttpResponse<byte[]> fetch(final String key, final String... headers) throws IOException, InterruptedException {
-        final HttpRequest.Builder request = HttpRequest.newBuilder(this.uri("/v1/profiles/" + key));
+        final HttpRequest.Builder request = HttpRequest.newBuilder(this.uri("/v1/profiles/" + key))
+                .header(TestAddresses.HEADER, this.address);
         if (headers.length > 0) {
             request.headers(headers);
         }
@@ -231,6 +235,7 @@ class ProfileApiTest {
             out.write(("POST /v1/profiles HTTP/1.1\r\n"
                     + "Host: localhost\r\n"
                     + "Content-Type: " + ProfileController.REPORT_MEDIA_TYPE + "\r\n"
+                    + TestAddresses.HEADER + ": " + this.address + "\r\n"
                     + "Content-Length: " + 50L * 1024 * 1024 + "\r\n"
                     + "\r\n").getBytes(StandardCharsets.US_ASCII));
             out.write(new byte[1024]);
@@ -249,6 +254,7 @@ class ProfileApiTest {
         final byte[] report = report(100);
         final HttpRequest request = HttpRequest.newBuilder(this.uri("/v1/profiles"))
                 .header("Content-Type", ProfileController.REPORT_MEDIA_TYPE)
+                .header(TestAddresses.HEADER, this.address)
                 .POST(HttpRequest.BodyPublishers.ofInputStream(() -> new ByteArrayInputStream(report)))
                 .build();
 

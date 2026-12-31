@@ -65,6 +65,7 @@ class AccountApiTest {
     @Autowired
     private KeyCodec keys;
 
+    private final String address = TestAddresses.next();
     private Browser browser;
     private long githubId;
 
@@ -108,6 +109,7 @@ class AccountApiTest {
                 .toByteArray();
         final HttpRequest.Builder request = HttpRequest.newBuilder(URI.create("http://localhost:" + this.port + "/v1/profiles"))
                 .header("Content-Type", ProfileController.REPORT_MEDIA_TYPE)
+                .header(TestAddresses.HEADER, this.address)
                 .POST(HttpRequest.BodyPublishers.ofByteArray(report));
         if (token != null) {
             request.header("Authorization", "Bearer " + token);

@@ -24,6 +24,7 @@ final class Browser implements AutoCloseable {
             .build();
     private final String base;
     private String origin = VIEWER;
+    private String address = TestAddresses.next();
 
     Browser(final int port) {
         this.base = "http://localhost:" + port;
@@ -31,6 +32,10 @@ final class Browser implements AutoCloseable {
 
     void origin(final String origin) {
         this.origin = origin;
+    }
+
+    void address(final String address) {
+        this.address = address;
     }
 
     HttpResponse<String> get(final String path) throws IOException, InterruptedException {
@@ -75,6 +80,7 @@ final class Browser implements AutoCloseable {
             request.method(method, HttpRequest.BodyPublishers.ofString(json))
                     .header("Content-Type", "application/json");
         }
+        request.header(TestAddresses.HEADER, this.address);
         if (!method.equals("GET")) {
             request.header("Origin", this.origin);
         }
