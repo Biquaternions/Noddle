@@ -47,5 +47,5 @@ noodle:
   # Required, at least 32 characters, for example from: openssl rand -hex 32
   # Profile links are derived from it: changing or losing it breaks every link handed out before, so back it up.
   key-secret: ${NOODLE_KEY_SECRET:}
-  # Required. Where the viewer is served, the only origin browsers may call the API from
+  # Required. Where the viewer is served, the only origin browsers may call the API from.
   viewer-url: ${NOODLE_VIEWER_URL:}
