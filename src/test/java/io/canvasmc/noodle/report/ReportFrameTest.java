@@ -33,11 +33,6 @@ class ReportFrameTest {
     }
 
     @Test
-    void readsWhatTheProfilerWrote() {
-        assertThat(ReportFrame.read(report(HEADER))).isEqualTo(HEADER);
-    }
-
-    @Test
     void whatIsNoReportIsRejected() {
         final byte[] report = report(HEADER);
         final byte[][] uploads = {

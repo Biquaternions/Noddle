@@ -6,3 +6,19 @@ noodle:
     type: disk
     disk:
       path: build/test-storage
+
+server:
+  servlet:
+    session:
+      cookie:
+        secure: false
+
+# GitHub is a stub started by the tests, which also sets its addresses
+spring:
+  security:
+    oauth2:
+      client:
+        registration:
+          github:
+            client-id: test-client
+            client-secret: test-secret

@@ -3,6 +3,7 @@ package io.canvasmc.noodle.service;
 import io.canvasmc.amethyst.proto.Header;
 import io.canvasmc.noodle.database.entity.ProfileEntity;
 import io.canvasmc.noodle.database.repository.ProfileRepository;
+import io.canvasmc.noodle.database.repository.UserRepository;
 import io.canvasmc.noodle.exception.ApiException;
 import io.canvasmc.noodle.exception.ErrorCode;
 import io.canvasmc.noodle.report.InvalidReportException;
@@ -11,12 +12,16 @@ import io.canvasmc.noodle.settings.NoodleSettings;
 import io.canvasmc.noodle.settings.SettingsService;
 import io.canvasmc.noodle.storage.MissingBlobException;
 import io.canvasmc.noodle.storage.ProfileStorage;
+import io.canvasmc.noodle.types.ProfileContent;
+import io.canvasmc.noodle.types.ProfilePage;
 import io.canvasmc.noodle.util.KeyCodec;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.InetAddress;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalLong;
 import lombok.RequiredArgsConstructor;
@@ -26,6 +31,10 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.io.Resource;
+import org.springframework.data.domain.KeysetScrollPosition;
+import org.springframework.data.domain.Limit;
+import org.springframework.data.domain.ScrollPosition;
+import org.springframework.data.domain.Window;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -36,13 +45,14 @@ public class ProfileService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ProfileService.class);
     private static final String NOT_FOUND_MESSAGE = "No profile exists under this key";
-    private static final long NO_BLOB = -1L;
+    private static final int DELETE_BATCH_SIZE = 100;
 
     private final ProfileRepository profiles;
     private final ProfileStorage storage;
     private final SettingsService settings;
     private final KeyCodec keys;
     private final Clock clock;
+    private final UserRepository users;
     private final TransactionTemplate transactions;
 
     /**
@@ -81,20 +91,15 @@ public class ProfileService {
         } catch (final InvalidReportException exception) {
             throw invalid(Objects.requireNonNullElse(exception.getMessage(), "The report can't be read"));
         }
-        final long[] storedId = {NO_BLOB};
+        // the row first: one left without a blob is removed when it expires, a blob without a row never is
+        final long id = Objects.requireNonNull(
+                this.profiles.save(this.newProfile(userId, address, length, header)).getId());
         try {
-            return Objects.requireNonNull(this.transactions.execute((status) -> {
-                final ProfileEntity profile = this.newProfile(userId, address, length, header);
-                final long id = Objects.requireNonNull(this.profiles.save(profile).getId());
-                final String key = this.keys.encode(id);
-                this.storage.put(id, bytes);
-                storedId[0] = id;
-                return key;
-            }));
+            final String key = this.keys.encode(id);
+            this.storage.put(id, bytes);
+            return key;
         } catch (final RuntimeException exception) {
-            if (storedId[0] != NO_BLOB) {
-                this.deleteQuietly(storedId[0]);
-            }
+            this.deleteRowQuietly(id);
             throw exception;
         }
     }
@@ -134,6 +139,65 @@ public class ProfileService {
         return new ProfileContent(size, content);
     }
 
+    /**
+     * The user's profiles that haven't expired, newest first.
+     *
+     * @param cursor {@link ProfilePage#nextCursor} of the page before, null for the first page
+     */
+    @Blocking
+    public ProfilePage listOf(final long userId, final @Nullable String cursor, final int limit) throws ApiException {
+        final KeysetScrollPosition position;
+        if (cursor == null) {
+            position = ScrollPosition.keyset();
+        } else {
+            final OptionalLong before = this.keys.decode(cursor);
+            if (before.isEmpty()) {
+                throw new ApiException(ErrorCode.INVALID_REQUEST, "The cursor is not valid");
+            }
+            position = ScrollPosition.forward(Map.of("id", before.getAsLong()));
+        }
+        final Window<ProfileEntity> page = this.profiles.findByUserIdAndExpiresAtAfterOrderByIdDesc(
+                userId, this.clock.instant(), position, Limit.of(limit));
+        if (!page.hasNext()) {
+            return new ProfilePage(page.getContent(), null);
+        }
+        final long last = Objects.requireNonNull(page.getContent().getLast().getId());
+        return new ProfilePage(page.getContent(), this.keys.encode(last));
+    }
+
+    /**
+     * Moves the expiry to {@code lifetime.registered} from now, at most to the hard expiry.
+     */
+    @Blocking
+    public ProfileEntity extend(final long userId, final String key) throws ApiException {
+        final ProfileEntity profile = this.ownProfile(userId, key);
+        final Instant now = this.clock.instant();
+        if (!profile.getExpiresAt().isAfter(now)) {
+            throw notFound();
+        }
+        final Instant extended = now.plus(this.settings.get(NoodleSettings.LIFETIME_REGISTERED));
+        profile.setExpiresAt(extended.isBefore(profile.getHardExpiresAt()) ? extended : profile.getHardExpiresAt());
+        return this.profiles.save(profile);
+    }
+
+    @Blocking
+    public void delete(final long userId, final String key) throws ApiException {
+        this.deleteStored(this.ownProfile(userId, key));
+    }
+
+    @Blocking
+    public void deleteAllOf(final long userId) {
+        while (true) {
+            final List<ProfileEntity> batch = this.profiles.findByUserId(userId, Limit.of(DELETE_BATCH_SIZE));
+            if (batch.isEmpty()) {
+                return;
+            }
+            for (final ProfileEntity profile : batch) {
+                this.deleteStored(profile);
+            }
+        }
+    }
+
     private ProfileEntity newProfile(
             final @Nullable Long userId,
             final @Nullable InetAddress address,
@@ -154,6 +218,9 @@ public class ProfileService {
         profile.setMode(header.getModeValue());
         profile.setViews(0L);
         profile.setCreatedAt(now);
+        if (userId != null) {
+            profile.setUser(this.users.getReferenceById(userId));
+        }
         if (userId == null) {
             final Instant expiresAt = now.plus(this.settings.get(NoodleSettings.LIFETIME_ANONYMOUS));
             profile.setExpiresAt(expiresAt);
@@ -165,11 +232,27 @@ public class ProfileService {
         return profile;
     }
 
-    private void deleteQuietly(final long id) {
-        try {
+    private ProfileEntity ownProfile(final long userId, final String key) throws ApiException {
+        final OptionalLong decoded = this.keys.decode(key);
+        if (decoded.isEmpty()) {
+            throw notFound();
+        }
+        return this.profiles.findByIdAndUserId(decoded.getAsLong(), userId).orElseThrow(ProfileService::notFound);
+    }
+
+    private void deleteStored(final ProfileEntity profile) {
+        final long id = Objects.requireNonNull(profile.getId());
+        if (profile.getStorage() == this.storage.type()) {
             this.storage.delete(id);
+        }
+        this.profiles.deleteById(id);
+    }
+
+    private void deleteRowQuietly(final long id) {
+        try {
+            this.profiles.deleteById(id);
         } catch (final RuntimeException exception) {
-            LOGGER.error("Could not delete the blob of profile {} after a failed upload", id, exception);
+            LOGGER.error("Could not delete the row of profile {} after a failed upload", id, exception);
         }
     }
 

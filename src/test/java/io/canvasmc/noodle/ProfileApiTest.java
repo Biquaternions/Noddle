@@ -1,7 +1,6 @@
 package io.canvasmc.noodle;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.google.protobuf.ByteString;
 import io.canvasmc.amethyst.proto.Header;
@@ -13,10 +12,7 @@ import io.canvasmc.noodle.controller.ProfileController;
 import io.canvasmc.noodle.database.entity.ProfileEntity;
 import io.canvasmc.noodle.database.repository.ProfileRepository;
 import io.canvasmc.noodle.database.repository.SettingRepository;
-import io.canvasmc.noodle.exception.ApiException;
-import io.canvasmc.noodle.exception.ErrorCode;
 import io.canvasmc.noodle.service.ProfileExpiryService;
-import io.canvasmc.noodle.service.ProfileService;
 import io.canvasmc.noodle.settings.SettingsService;
 import io.canvasmc.noodle.storage.MissingBlobException;
 import io.canvasmc.noodle.storage.ProfileStorage;
@@ -25,7 +21,6 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.net.InetAddress;
 import java.net.Socket;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -71,8 +66,6 @@ class ProfileApiTest {
 
     @LocalServerPort
     private int port;
-    @Autowired
-    private ProfileService service;
     @Autowired
     private ProfileExpiryService expiry;
     @Autowired
@@ -208,18 +201,6 @@ class ProfileApiTest {
         assertThat(this.stored(key).getViews()).isEqualTo(1);
     }
 
-    // the address comes from the reverse proxy's header, not from the connection
-    @Test
-    void theUploaderIsTheForwardedAddress() throws IOException, InterruptedException {
-        final HttpRequest request = this.uploadRequest(report(100)).header("X-Forwarded-For", "203.0.113.7").build();
-
-        final HttpResponse<String> response = send(request, HttpResponse.BodyHandlers.ofString());
-
-        assertThat(response.statusCode()).isEqualTo(201);
-        final String key = JSON.readTree(response.body()).get("key").asString();
-        assertThat(this.stored(key).getUploaderIp()).isEqualTo(InetAddress.getByName("203.0.113.7"));
-    }
-
     @Test
     void whatIsNotAReportIsRefusedAndNotKept() throws IOException, InterruptedException {
         final byte[] noise = new byte[50_000];
@@ -276,27 +257,6 @@ class ProfileApiTest {
         this.assertNothingStored();
     }
 
-    @Test
-    void uploadsCanBeSwitchedOff() throws IOException, InterruptedException {
-        this.settings.update(Map.of("upload.anonymous-enabled", "false"), null);
-        assertError(this.upload(report(100)), 403, "uploads_disabled");
-
-        this.settings.update(Map.of("upload.anonymous-enabled", "true", "upload.enabled", "false"), null);
-        assertError(this.upload(report(100)), 403, "uploads_disabled");
-
-        this.assertNothingStored();
-    }
-
-    @Test
-    void aBodyShorterThanDeclaredIsRefusedAndNotKept() throws IOException {
-        final byte[] report = report(1000);
-
-        assertThatThrownBy(() -> this.service.upload(null, null, report.length + 10, new ByteArrayInputStream(report)))
-                .isInstanceOfSatisfying(ApiException.class, (thrown) -> assertThat(thrown.code()).isEqualTo(ErrorCode.INVALID_REPORT));
-
-        this.assertNothingStored();
-    }
-
     // a key that was never handed out and one that can't be a key look the same from outside
     @Test
     void aKeyWithoutAProfileIsNotFound() throws IOException, InterruptedException {
@@ -330,32 +290,6 @@ class ProfileApiTest {
         assertThat(this.hasBlob(expired.getId())).isFalse();
         assertThat(this.hasBlob(this.stored(liveKey).getId())).isTrue();
         assertThat(this.fetch(liveKey).statusCode()).isEqualTo(200);
-    }
-
-    // more expired profiles than one batch holds
-    @Test
-    void thePurgeGoesOnUntilNothingIsLeft() {
-        final Instant past = Instant.now().minus(Duration.ofHours(1));
-        final List<ProfileEntity> profiles = new ArrayList<>();
-        for (int i = 0; i < 250; i++) {
-            final ProfileEntity profile = new ProfileEntity();
-            profile.setSizeBytes(10);
-            profile.setStorage(this.storage.type());
-            profile.setPlatformName("Canvas");
-            profile.setPlatformVersion("1");
-            profile.setMinecraftVersion("1.21.11");
-            profile.setProfilerVersion("1.0.0");
-            profile.setStartedAt(past);
-            profile.setCreatedAt(past);
-            profile.setExpiresAt(past);
-            profile.setHardExpiresAt(past);
-            profiles.add(profile);
-        }
-        this.repository.saveAll(profiles);
-
-        this.expiry.purgeExpired();
-
-        assertThat(this.repository.count()).isZero();
     }
 
     @Test

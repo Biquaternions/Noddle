@@ -3,8 +3,10 @@ package io.canvasmc.noodle.controller;
 import io.canvasmc.noodle.exception.ApiException;
 import io.canvasmc.noodle.exception.ErrorCode;
 import io.canvasmc.noodle.model.response.UploadResponse;
-import io.canvasmc.noodle.service.ProfileContent;
+import io.canvasmc.noodle.security.authentication.AccountKind;
+import io.canvasmc.noodle.security.authentication.AccountPrincipal;
 import io.canvasmc.noodle.service.ProfileService;
+import io.canvasmc.noodle.types.ProfileContent;
 import io.canvasmc.noodle.util.AddressUtil;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
@@ -13,12 +15,14 @@ import java.io.UncheckedIOException;
 import java.net.InetAddress;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -42,6 +46,7 @@ public class ProfileController {
     @PostMapping(consumes = REPORT_MEDIA_TYPE)
     public ResponseEntity<UploadResponse> upload(
             final HttpServletRequest request,
+            final @AuthenticationPrincipal @Nullable AccountPrincipal principal,
             final @RequestBody InputStreamResource body
     ) throws ApiException {
         final long length = request.getContentLengthLong();
@@ -56,7 +61,8 @@ public class ProfileController {
         } catch (final IOException exception) {
             throw new UncheckedIOException(exception);
         }
-        final String key = this.profiles.upload(null, address, length, content);
+        final Long userId = principal != null && principal.kind() == AccountKind.USER ? principal.id() : null;
+        final String key = this.profiles.upload(userId, address, length, content);
         return ResponseEntity.status(HttpStatus.CREATED).body(new UploadResponse(key));
     }
 

@@ -10,6 +10,9 @@ import org.jspecify.annotations.NullMarked;
 @NullMarked
 public interface SettingType<T> {
 
+    // far above any sensible value, far below what dates and timers can hold
+    Duration MAX_DURATION = Duration.ofDays(36_500);
+
     SettingType<Boolean> BOOLEAN = of("boolean", SettingType::parseBoolean, String::valueOf);
     SettingType<Integer> POSITIVE_INT = of(
             "integer",
@@ -99,7 +102,8 @@ public interface SettingType<T> {
     }
 
     private static Duration parseDuration(final String text) {
-        return Duration.ofSeconds(parsePositive(text.strip(), Long.MAX_VALUE, "a whole number of seconds, at least 1"));
+        return Duration.ofSeconds(parsePositive(text.strip(), MAX_DURATION.toSeconds(),
+                "a whole number of seconds, at least 1"));
     }
 
     private static String formatDuration(final Duration value) {

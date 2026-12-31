@@ -2,6 +2,8 @@ package io.canvasmc.noodle.storage;
 
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.NullMarked;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.core.io.Resource;
 import software.amazon.awssdk.core.ResponseInputStream;
@@ -20,6 +22,7 @@ import software.amazon.awssdk.services.s3.model.S3Exception;
 @RequiredArgsConstructor
 public class S3ProfileStorage implements ProfileStorage {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(S3ProfileStorage.class);
     private static final String KEY_PREFIX = "profiles/";
     private static final String CONTENT_TYPE = "application/octet-stream";
 
@@ -41,6 +44,11 @@ public class S3ProfileStorage implements ProfileStorage {
             // HeadBucket has no body, so some stores answer a missing bucket with a bare 404
             if (exception.statusCode() == 404) {
                 throw this.missingBucket(exception);
+            }
+            // credentials that may only read and write objects can't look at the bucket
+            if (exception.statusCode() == 403) {
+                LOGGER.warn("Not allowed to check the S3 bucket '{}', assuming it exists", this.bucket);
+                return;
             }
             throw this.unreachableBucket(exception);
         } catch (final SdkException exception) {

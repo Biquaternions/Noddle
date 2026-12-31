@@ -1,7 +1,21 @@
 # Development against the services of deploy/test/compose.yml.
 # Run with: ./gradlew bootRun --args='--spring.profiles.active=dev'
 # The services are started when they aren't running, and the database connection is taken from the postgres service.
+server:
+  servlet:
+    session:
+      cookie:
+        secure: false
+
 spring:
+  security:
+    oauth2:
+      client:
+        registration:
+          github:
+            # an OAuth App of your own with the callback http://localhost:8080/v1/authentication/github/callback
+            client-id: ${NOODLE_GITHUB_CLIENT_ID:unset}
+            client-secret: ${NOODLE_GITHUB_CLIENT_SECRET:unset}
   docker:
     compose:
       enabled: true

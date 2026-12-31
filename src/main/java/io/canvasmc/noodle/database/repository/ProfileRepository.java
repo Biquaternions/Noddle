@@ -6,7 +6,9 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.jspecify.annotations.NullMarked;
+import org.springframework.data.domain.KeysetScrollPosition;
 import org.springframework.data.domain.Limit;
+import org.springframework.data.domain.Window;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 
@@ -22,9 +24,7 @@ public interface ProfileRepository extends JpaRepository<ProfileEntity, Long> {
 
     List<ProfileEntity> findByUserId(Long userId, Limit limit);
 
-    List<ProfileEntity> findByUserIdAndExpiresAtAfterOrderByIdDesc(Long userId, Instant now, Limit limit);
-
-    List<ProfileEntity> findByUserIdAndIdLessThanAndExpiresAtAfterOrderByIdDesc(
-            Long userId, Long before, Instant now, Limit limit);
+    Window<ProfileEntity> findByUserIdAndExpiresAtAfterOrderByIdDesc(
+            Long userId, Instant now, KeysetScrollPosition position, Limit limit);
 
 }

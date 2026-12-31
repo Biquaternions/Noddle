@@ -26,6 +26,15 @@ spring:
           unique_constraint_strategy: RECREATE_QUIETLY
     # a transaction ends with its service method, nothing is loaded lazily while the answer is written
     open-in-view: false
+  security:
+    oauth2:
+      client:
+        registration:
+          github:
+            # Required. A GitHub OAuth App whose callback URL is <Noodle's URL>/v1/authentication/github/callback
+            client-id: ${NOODLE_GITHUB_CLIENT_ID:}
+            client-secret: ${NOODLE_GITHUB_CLIENT_SECRET:}
+            redirect-uri: "{baseUrl}/v1/authentication/github/callback"
   session:
     jdbc:
       # Spring Session's tables are not entities, so Hibernate doesn't create them. Spring Session does, from the
@@ -48,6 +57,11 @@ server:
     session:
       cookie:
         name: noodle_session
+        # only sent over HTTPS. Turn off for local development over plain HTTP
+        secure: ${NOODLE_COOKIE_SECURE:true}
+        http-only: true
+        # the viewer and Noodle are different hosts of the same site
+        same-site: lax
 
 noodle:
   # Required, at least 32 characters, for example from: openssl rand -hex 32

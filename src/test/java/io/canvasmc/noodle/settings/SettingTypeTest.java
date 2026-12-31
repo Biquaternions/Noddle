@@ -19,7 +19,7 @@ class SettingTypeTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"", "0", "7d", "1.5", "9223372036854775808"})
+    @ValueSource(strings = {"", "0", "7d", "1.5", "3153600001"})
     void invalidDurations(final String text) {
         assertThatThrownBy(() -> SettingType.DURATION.parse(text)).isInstanceOf(IllegalArgumentException.class);
     }
