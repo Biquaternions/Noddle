@@ -1,0 +1,16 @@
+# Development against the services of deploy/test/compose.yml.
+# Run with: ./gradlew bootRun --args='--spring.profiles.active=dev'
+# The services are started when they aren't running, and the database connection is taken from the postgres service.
+spring:
+  docker:
+    compose:
+      enabled: true
+      file: deploy/test/compose.yml
+      # the services keep running after Noodle stops
+      lifecycle-management: start-only
+
+noodle:
+  # for development only, never use this value in a deployment
+  key-secret: development-only-key-secret-0123456789
+  # the port of `bun run dev` in Amethyst-Viewer
+  viewer-url: http://localhost:3001

@@ -1,3 +1,52 @@
+# Deployment configuration comes from environment variables prefixed NOODLE_. Secrets have no default here: the
+# database password and the key secret only come from the environment.
 spring:
   application:
-    name: Noddle
+    name: Noodle
+  threads:
+    virtual:
+      # every request and every scheduled job runs on a virtual thread, so blocking code is fine everywhere
+      enabled: true
+  datasource:
+    # jdbc:postgresql://host:5432/database. Required: without it the start fails, there is no embedded database
+    url: ${NOODLE_DATABASE_URL:}
+    username: ${NOODLE_DATABASE_USER:noodle}
+    password: ${NOODLE_DATABASE_PASSWORD:}
+  jpa:
+    hibernate:
+      # Adds the tables, columns and indexes the entities have and the database lacks. It never drops, renames or
+      # retypes anything: after such a change the schema is dropped and created again. Once there is data to keep,
+      # versioned migrations take over and this becomes validate.
+      ddl-auto: update
+    # a transaction ends with its service method, nothing is loaded lazily while the answer is written
+    open-in-view: false
+  session:
+    jdbc:
+      # the session tables are not entities, so Hibernate doesn't create them. This script does, on every start
+      initialize-schema: always
+      schema: classpath:schema/session-postgresql.sql
+      table-name: noodle_session
+  docker:
+    compose:
+      # only the dev profile starts services. Left on, it would pick up the production compose.yml of this directory
+      enabled: false
+  jackson:
+    # the API speaks snake_case
+    property-naming-strategy: SNAKE_CASE
+
+server:
+  port: ${NOODLE_PORT:8080}
+  # The client address, scheme and host come from Forwarded or X-Forwarded-* when present, whoever sent them. Noodle
+  # must only be reachable through a reverse proxy that overwrites these headers, see deploy/Caddyfile
+  forward-headers-strategy: framework
+  servlet:
+    session:
+      cookie:
+        name: noodle_session
+
+noodle:
+  # Required, at least 32 characters, for example from: openssl rand -hex 32
+  # Profile links are derived from it: changing or losing it breaks every link handed out before, so back it up.
+  key-secret: ${NOODLE_KEY_SECRET:}
+  # Required. Where the viewer is served, the only origin browsers may call the API from
+  viewer-url: ${NOODLE_VIEWER_URL:}

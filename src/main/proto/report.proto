@@ -1,0 +1,50 @@
+syntax = "proto3";
+
+package amethyst;
+
+option java_package = "io.canvasmc.amethyst.proto";
+option java_multiple_files = true;
+option java_outer_classname = "ReportProtos";
+
+// A report file is exactly one ReportFile message.
+//
+// This file imports nothing on purpose: a server that stores reports keeps a copy of exactly this file. It reads the
+// header and never looks into the body.
+message ReportFile {
+    // uncompressed and small, always written, even when nothing in it is set
+    Header header = 1;
+    // an xz stream of one Body message (body.proto)
+    bytes body = 2;
+}
+
+// What identifies a profile, readable without decompressing anything. None of this is repeated in the body
+message Header {
+    int32 format_version = 1;
+    string platform_name = 2;
+    string platform_version = 3;
+    string minecraft_version = 4;
+    string profiler_version = 5;
+    int64 start_epoch_millis = 6;
+    int64 duration_micros = 7;
+    Mode mode = 8;
+    StopReason stop_reason = 9;
+}
+
+enum Mode {
+    MODE_UNSPECIFIED = 0;
+    // every handle
+    MODE_ALL = 1;
+    // the region owning a force loaded chunk area
+    MODE_AREA = 2;
+    MODE_GLOBAL_TICK = 3;
+}
+
+enum StopReason {
+    STOP_REASON_UNSPECIFIED = 0;
+    STOP_REASON_COMMAND = 1;
+    STOP_REASON_TIMEOUT = 2;
+    STOP_REASON_API = 3;
+    STOP_REASON_SHUTDOWN = 4;
+    // the server stopped without saving
+    STOP_REASON_RECOVERED = 5;
+}

@@ -1,0 +1,86 @@
+# Production deployment: Caddy in front of Noodle and the viewer's static files, with PostgreSQL and an
+# S3-compatible store. Copy .env.example to .env and fill it in, then: docker compose up -d --build
+#
+# Noodle publishes no port: it believes the forwarding headers of whoever connects to it, so it must only be
+# reachable through Caddy (or another proxy that overwrites them, see deploy/Caddyfile).
+#
+# Noodle doesn't create its bucket. With the bundled store, create it once before the first start:
+#   docker compose up -d s3
+#   docker run --rm --network noodle_default -e AWS_ACCESS_KEY_ID=<S3_ACCESS_KEY> \
+#     -e AWS_SECRET_ACCESS_KEY=<S3_SECRET_KEY> -e AWS_DEFAULT_REGION=us-east-1 \
+#     amazon/aws-cli --endpoint-url http://s3:9000 s3 mb s3://noodle
+#
+# To use an external S3 service instead of the bundled store, remove the s3 service and point the NOODLE_S3_*
+# variables of the noodle service at it.
+name: noodle
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      VIEWER_DOMAIN: ${VIEWER_DOMAIN:?set VIEWER_DOMAIN in .env}
+      NOODLE_DOMAIN: ${NOODLE_DOMAIN:?set NOODLE_DOMAIN in .env}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # the built viewer, the dist directory of Amethyst-Viewer
+      - ${VIEWER_DIST:?set VIEWER_DIST in .env}:/srv/viewer:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - noodle
+
+  noodle:
+    build: .
+    restart: unless-stopped
+    environment:
+      NOODLE_DATABASE_URL: jdbc:postgresql://postgres:5432/noodle
+      NOODLE_DATABASE_USER: noodle
+      NOODLE_DATABASE_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      NOODLE_KEY_SECRET: ${KEY_SECRET:?set KEY_SECRET in .env}
+      NOODLE_VIEWER_URL: https://${VIEWER_DOMAIN:?set VIEWER_DOMAIN in .env}
+      NOODLE_STORAGE_TYPE: s3
+      NOODLE_S3_ENDPOINT: http://s3:9000
+      NOODLE_S3_BUCKET: noodle
+      NOODLE_S3_ACCESS_KEY: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY in .env}
+      NOODLE_S3_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY in .env}
+      NOODLE_S3_PATH_STYLE: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      s3:
+        condition: service_started
+
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: noodle
+      POSTGRES_USER: noodle
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U noodle -d noodle"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  s3:
+    image: rustfs/rustfs:latest
+    restart: unless-stopped
+    environment:
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY in .env}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY in .env}
+    volumes:
+      - s3:/data
+
+volumes:
+  postgres:
+  s3:
+  caddy-data:
+  caddy-config:

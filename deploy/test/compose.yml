@@ -1,0 +1,67 @@
+# Services for local development and testing. Noodle itself runs from Gradle against these.
+# Noodle never creates its bucket, so s3-init does it here.
+name: noodle-test
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: noodle
+      POSTGRES_USER: noodle
+      POSTGRES_PASSWORD: noodle
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U noodle -d noodle"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # S3-compatible store on http://localhost:9000 (path-style), console on http://localhost:9001
+  s3:
+    image: rustfs/rustfs:latest
+    environment:
+      RUSTFS_ACCESS_KEY: noodle
+      RUSTFS_SECRET_KEY: noodle-secret
+      RUSTFS_CONSOLE_ENABLE: "true"
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - s3:/data
+
+  # Creates the bucket; the store may still be starting, so it retries. It then stays up and reports healthy instead
+  # of exiting: Spring Boot starts these services with `docker compose up --wait`, which fails when a container exits
+  # and otherwise wouldn't wait for the bucket.
+  s3-init:
+    image: amazon/aws-cli:latest
+    depends_on:
+      - s3
+    environment:
+      AWS_ACCESS_KEY_ID: noodle
+      AWS_SECRET_ACCESS_KEY: noodle-secret
+      AWS_DEFAULT_REGION: us-east-1
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        for attempt in $$(seq 1 30); do
+          if aws --endpoint-url http://s3:9000 s3api head-bucket --bucket noodle 2>/dev/null \
+              || aws --endpoint-url http://s3:9000 s3 mb s3://noodle; then
+            touch /tmp/bucket-ready
+            exec sleep infinity
+          fi
+          sleep 1
+        done
+        exit 1
+    healthcheck:
+      test: ["CMD", "test", "-f", "/tmp/bucket-ready"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+    stop_grace_period: 1s
+
+volumes:
+  postgres:
+  s3:

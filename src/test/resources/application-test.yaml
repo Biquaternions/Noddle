@@ -1,0 +1,4 @@
+# The database comes from the test's PostgreSQL container.
+noodle:
+  key-secret: test-only-key-secret-0123456789abcdef
+  viewer-url: https://viewer.test
