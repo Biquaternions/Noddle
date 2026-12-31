@@ -48,6 +48,7 @@ dependencies {
     implementation("com.github.seancfoley:ipaddress:5.6.2")
 
     annotationProcessor("org.springframework.boot:spring-boot-configuration-processor")
+    compileOnly("org.jetbrains:annotations:26.0.2")
 
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
     testImplementation("org.springframework.boot:spring-boot-starter-restclient-test")

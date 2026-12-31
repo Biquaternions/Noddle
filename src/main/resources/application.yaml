@@ -18,6 +18,12 @@ spring:
       # retypes anything: after such a change the schema is dropped and created again. Once there is data to keep,
       # versioned migrations take over and this becomes validate.
       ddl-auto: update
+    properties:
+      hibernate:
+        schema_update:
+          # By default Hibernate drops every unique constraint before creating it, which logs a warning per
+          # constraint on an empty database. This only creates the ones that are missing
+          unique_constraint_strategy: RECREATE_QUIETLY
     # a transaction ends with its service method, nothing is loaded lazily while the answer is written
     open-in-view: false
   session:
@@ -49,3 +55,18 @@ noodle:
   key-secret: ${NOODLE_KEY_SECRET:}
   # Required. Where the viewer is served, the only origin browsers may call the API from.
   viewer-url: ${NOODLE_VIEWER_URL:}
+  storage:
+    # s3 or disk
+    type: ${NOODLE_STORAGE_TYPE:s3}
+    disk:
+      path: ${NOODLE_STORAGE_DISK_PATH:data/profiles}
+    s3:
+      # unset or empty: the default endpoint of the region (AWS)
+      endpoint: ${NOODLE_S3_ENDPOINT:}
+      region: ${NOODLE_S3_REGION:us-east-1}
+      # has to exist already, Noodle only reads, writes and deletes objects in it
+      bucket: ${NOODLE_S3_BUCKET:noodle}
+      access-key: ${NOODLE_S3_ACCESS_KEY:}
+      secret-key: ${NOODLE_S3_SECRET_KEY:}
+      # needed by most self-hosted stores
+      path-style: ${NOODLE_S3_PATH_STYLE:false}

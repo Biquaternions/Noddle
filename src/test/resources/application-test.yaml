@@ -1,4 +1,8 @@
-# The database comes from the test's PostgreSQL container.
+# The database comes from the test's PostgreSQL container, blobs go to a directory under the build folder.
 noodle:
   key-secret: test-only-key-secret-0123456789abcdef
   viewer-url: https://viewer.test
+  storage:
+    type: disk
+    disk:
+      path: build/test-storage
