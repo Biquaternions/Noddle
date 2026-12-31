@@ -22,10 +22,9 @@ spring:
     open-in-view: false
   session:
     jdbc:
-      # the session tables are not entities, so Hibernate doesn't create them. This script does, on every start
+      # Spring Session's tables are not entities, so Hibernate doesn't create them. Spring Session does, from the
+      # script it ships, under its own names: spring_session and spring_session_attributes
       initialize-schema: always
-      schema: classpath:schema/session-postgresql.sql
-      table-name: noodle_session
   docker:
     compose:
       # only the dev profile starts services. Left on, it would pick up the production compose.yml of this directory
