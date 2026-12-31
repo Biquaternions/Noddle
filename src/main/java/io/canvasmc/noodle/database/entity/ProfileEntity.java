@@ -12,10 +12,13 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.SequenceGenerator;
 import jakarta.persistence.Table;
+import java.net.InetAddress;
 import java.time.Instant;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
@@ -53,8 +56,9 @@ public class ProfileEntity {
     @JoinColumn(name = "user_id", foreignKey = @ForeignKey(name = "noodle_profiles_user_fkey"))
     private @Nullable UserEntity user;
 
-    @Column(name = "uploader_ip", length = 45)
-    private @Nullable String uploaderIp;
+    @JdbcTypeCode(SqlTypes.INET)
+    @Column(name = "uploader_ip")
+    private @Nullable InetAddress uploaderIp;
 
     @Column(name = "size_bytes", nullable = false)
     private long sizeBytes;
