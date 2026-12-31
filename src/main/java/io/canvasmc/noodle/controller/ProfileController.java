@@ -3,9 +3,12 @@ package io.canvasmc.noodle.controller;
 import io.canvasmc.noodle.exception.ApiException;
 import io.canvasmc.noodle.exception.ErrorCode;
 import io.canvasmc.noodle.model.response.UploadResponse;
+import io.canvasmc.noodle.ratelimit.NotFoundLimiter;
+import io.canvasmc.noodle.ratelimit.RateLimiter;
 import io.canvasmc.noodle.security.authentication.AccountKind;
 import io.canvasmc.noodle.security.authentication.AccountPrincipal;
 import io.canvasmc.noodle.service.ProfileService;
+import io.canvasmc.noodle.settings.NoodleSettings;
 import io.canvasmc.noodle.types.ProfileContent;
 import io.canvasmc.noodle.util.AddressUtil;
 import jakarta.servlet.http.HttpServletRequest;
@@ -42,6 +45,8 @@ public class ProfileController {
     private static final String CACHE_CONTROL = "private, max-age=60";
 
     private final ProfileService profiles;
+    private final RateLimiter limiter;
+    private final NotFoundLimiter notFoundLimiter;
 
     @PostMapping(consumes = REPORT_MEDIA_TYPE)
     public ResponseEntity<UploadResponse> upload(
@@ -62,13 +67,30 @@ public class ProfileController {
             throw new UncheckedIOException(exception);
         }
         final Long userId = principal != null && principal.kind() == AccountKind.USER ? principal.id() : null;
+        if (userId == null) {
+            this.limiter.check(NoodleSettings.RATE_UPLOAD_ANONYMOUS, AddressUtil.subject(address));
+        } else {
+            this.limiter.check(NoodleSettings.RATE_UPLOAD_REGISTERED, principal.name());
+        }
         final String key = this.profiles.upload(userId, address, length, content);
         return ResponseEntity.status(HttpStatus.CREATED).body(new UploadResponse(key));
     }
 
     @GetMapping("/{key}")
-    public ResponseEntity<Resource> fetch(final @PathVariable String key) throws ApiException {
-        final ProfileContent content = this.profiles.fetch(key);
+    public ResponseEntity<Resource> fetch(final HttpServletRequest request, final @PathVariable String key)
+            throws ApiException {
+        final String subject = AddressUtil.subject(AddressUtil.canonical(request.getRemoteAddr()));
+        this.limiter.check(NoodleSettings.RATE_FETCH, subject);
+        this.notFoundLimiter.check(subject);
+        final ProfileContent content;
+        try {
+            content = this.profiles.fetch(key);
+        } catch (final ApiException exception) {
+            if (exception.code() == ErrorCode.NOT_FOUND) {
+                this.notFoundLimiter.record(subject);
+            }
+            throw exception;
+        }
         return ResponseEntity.ok()
                 .contentType(REPORT_MEDIA)
                 .contentLength(content.sizeBytes())

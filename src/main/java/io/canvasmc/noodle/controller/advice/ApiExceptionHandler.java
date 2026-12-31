@@ -2,10 +2,12 @@ package io.canvasmc.noodle.controller.advice;
 
 import io.canvasmc.noodle.exception.ApiException;
 import io.canvasmc.noodle.exception.ErrorCode;
+import io.canvasmc.noodle.exception.RateLimitedException;
 import io.canvasmc.noodle.model.response.ErrorResponse;
 import org.jspecify.annotations.NullMarked;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
@@ -22,7 +24,12 @@ public class ApiExceptionHandler {
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<ErrorResponse> api(final ApiException exception) {
         final ErrorCode code = exception.code();
-        return ResponseEntity.status(code.status()).body(new ErrorResponse(code.code(), exception.getMessage()));
+        final ResponseEntity.BodyBuilder response = ResponseEntity.status(code.status());
+        if (exception instanceof final RateLimitedException limited) {
+            final long seconds = Math.max(1, limited.retryAfter().toSeconds());
+            response.header(HttpHeaders.RETRY_AFTER, Long.toString(seconds));
+        }
+        return response.body(new ErrorResponse(code.code(), exception.getMessage()));
     }
 
     /**

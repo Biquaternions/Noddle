@@ -4,7 +4,9 @@ import io.canvasmc.noodle.exception.ErrorCode;
 import io.canvasmc.noodle.security.ApiErrorWriter;
 import io.canvasmc.noodle.security.authentication.AccountKind;
 import io.canvasmc.noodle.security.filter.ApiTokenFilter;
+import io.canvasmc.noodle.security.filter.IpBlockFilter;
 import io.canvasmc.noodle.security.filter.SessionAccountFilter;
+import io.canvasmc.noodle.service.IpBlockService;
 import io.canvasmc.noodle.security.oauth2.GithubUserService;
 import io.canvasmc.noodle.security.oauth2.LoginFailureHandler;
 import io.canvasmc.noodle.security.oauth2.LoginSuccessHandler;
@@ -27,6 +29,7 @@ import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequest
 import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
+import org.springframework.web.filter.CorsFilter;
 
 @Configuration
 @NullMarked
@@ -41,6 +44,7 @@ public class SecurityConfiguration {
     private final ApiErrorWriter errors;
     private final UserService users;
     private final TokenService tokens;
+    private final IpBlockService ipBlocks;
     private final SettingsService settings;
     private final Clock clock;
     private final GithubUserService githubUsers;
@@ -67,6 +71,7 @@ public class SecurityConfiguration {
                         .userInfoEndpoint((endpoint) -> endpoint.userService(this.githubUsers::loadUser))
                         .successHandler(this.loginSuccess)
                         .failureHandler(this.loginFailure))
+                .addFilterAfter(new IpBlockFilter(this.ipBlocks, this.errors), CorsFilter.class)
                 .addFilterBefore(new SessionAccountFilter(this.users, this.settings, this.clock),
                         AuthorizationFilter.class)
                 .addFilterBefore(new ApiTokenFilter(this.tokens, this.errors), AuthorizationFilter.class)

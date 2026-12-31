@@ -39,4 +39,11 @@ public final class AddressUtil {
         return v6.removeZone().toInetAddress();
     }
 
+    /**
+     * @return the name an address goes by where uses are counted per address
+     */
+    public static String subject(final @Nullable InetAddress address) {
+        return address == null ? "unknown" : address.getHostAddress();
+    }
+
 }
