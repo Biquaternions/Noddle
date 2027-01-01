@@ -74,4 +74,22 @@ class RateLimiterTest {
         assertThat(this.refusal("a")).isNotNull();
     }
 
+    // how failed logins are counted: asking alone uses nothing up
+    @Test
+    void onlyRecordedUsesCountWhenAskingFirst() {
+        for (int i = 0; i < 10; i++) {
+            this.limiter.checkAvailable(NoodleSettings.RATE_FETCH, "a");
+        }
+        for (int i = 0; i < 3; i++) {
+            this.limiter.record(NoodleSettings.RATE_FETCH, "a");
+        }
+
+        final RateLimitedException refused = catchThrowableOfType(RateLimitedException.class,
+                () -> this.limiter.checkAvailable(NoodleSettings.RATE_FETCH, "a"));
+        assertThat(refused).isNotNull();
+        assertThat(refused.retryAfter()).isPositive();
+        // one more than there is doesn't break anything
+        assertThatCode(() -> this.limiter.record(NoodleSettings.RATE_FETCH, "a")).doesNotThrowAnyException();
+    }
+
 }

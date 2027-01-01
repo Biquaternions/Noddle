@@ -2,6 +2,9 @@
 noodle:
   key-secret: test-only-key-secret-0123456789abcdef
   viewer-url: https://viewer.test
+  admin:
+    username: root
+    password: root-password-for-tests
   storage:
     type: disk
     disk:

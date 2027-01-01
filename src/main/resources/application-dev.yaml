@@ -28,6 +28,9 @@ noodle:
   key-secret: development-only-key-secret-0123456789
   # the port of `bun run dev` in Amethyst-Viewer
   viewer-url: http://localhost:3001
+  admin:
+    username: ${NOODLE_ADMIN_USERNAME:root}
+    password: ${NOODLE_ADMIN_PASSWORD:root-password-for-dev}
   storage:
     type: s3
     s3:

@@ -50,6 +50,10 @@ final class Browser implements AutoCloseable {
         return this.send("POST", path, json);
     }
 
+    HttpResponse<String> put(final String path, final String json) throws IOException, InterruptedException {
+        return this.send("PUT", path, json);
+    }
+
     HttpResponse<String> delete(final String path) throws IOException, InterruptedException {
         return this.send("DELETE", path, null);
     }
