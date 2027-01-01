@@ -3,6 +3,8 @@ package io.canvasmc.noodle.security;
 import io.canvasmc.noodle.exception.ErrorCode;
 import jakarta.servlet.http.HttpServletResponse;
 import io.canvasmc.noodle.model.response.ErrorResponse;
+import io.canvasmc.noodle.service.StatsService;
+import io.canvasmc.noodle.types.Metric;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import lombok.RequiredArgsConstructor;
@@ -20,12 +22,14 @@ import tools.jackson.databind.ObjectMapper;
 public class ApiErrorWriter {
 
     private final ObjectMapper mapper;
+    private final StatsService stats;
 
     public void write(final HttpServletResponse response, final ErrorCode code, final String message)
             throws IOException {
         if (response.isCommitted()) {
             return;
         }
+        this.stats.count(Metric.REJECTIONS, code.code(), 1);
         response.setStatus(code.status().value());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding(StandardCharsets.UTF_8);

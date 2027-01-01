@@ -2,6 +2,7 @@ package io.canvasmc.noodle.database.repository;
 
 import io.canvasmc.noodle.database.entity.ProfileEntity;
 import jakarta.persistence.LockModeType;
+import java.net.InetAddress;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -26,5 +27,12 @@ public interface ProfileRepository extends JpaRepository<ProfileEntity, Long> {
 
     Window<ProfileEntity> findByUserIdAndExpiresAtAfterOrderByIdDesc(
             Long userId, Instant now, KeysetScrollPosition position, Limit limit);
+
+    Window<ProfileEntity> findAllByOrderByIdDesc(KeysetScrollPosition position, Limit limit);
+
+    Window<ProfileEntity> findByUserIdOrderByIdDesc(Long userId, KeysetScrollPosition position, Limit limit);
+
+    Window<ProfileEntity> findByUploaderIpOrderByIdDesc(
+            InetAddress uploaderIp, KeysetScrollPosition position, Limit limit);
 
 }

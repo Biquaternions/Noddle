@@ -3,13 +3,15 @@ package io.canvasmc.noodle.configuration;
 import io.canvasmc.noodle.exception.ErrorCode;
 import io.canvasmc.noodle.security.ApiErrorWriter;
 import io.canvasmc.noodle.security.authentication.AccountKind;
+import io.canvasmc.noodle.security.authorization.Permission;
 import io.canvasmc.noodle.security.filter.ApiTokenFilter;
 import io.canvasmc.noodle.security.filter.IpBlockFilter;
 import io.canvasmc.noodle.security.filter.SessionAccountFilter;
-import io.canvasmc.noodle.service.IpBlockService;
 import io.canvasmc.noodle.security.oauth2.GithubUserService;
 import io.canvasmc.noodle.security.oauth2.LoginFailureHandler;
 import io.canvasmc.noodle.security.oauth2.LoginSuccessHandler;
+import io.canvasmc.noodle.service.AdminService;
+import io.canvasmc.noodle.service.IpBlockService;
 import io.canvasmc.noodle.service.TokenService;
 import io.canvasmc.noodle.service.UserService;
 import io.canvasmc.noodle.settings.SettingsService;
@@ -37,6 +39,7 @@ import org.springframework.web.filter.CorsFilter;
 public class SecurityConfiguration {
 
     private static final String AUTHENTICATION_PATH = "/v1/authentication";
+    private static final String ADMIN_PATH = "/v1/admin";
     private static final String GITHUB = "github";
     private static final String GITHUB_LOGIN_PATH = AUTHENTICATION_PATH + "/" + GITHUB;
     private static final String GITHUB_CALLBACK_PATH = GITHUB_LOGIN_PATH + "/callback";
@@ -44,6 +47,7 @@ public class SecurityConfiguration {
     private final ApiErrorWriter errors;
     private final UserService users;
     private final TokenService tokens;
+    private final AdminService admins;
     private final IpBlockService ipBlocks;
     private final SettingsService settings;
     private final Clock clock;
@@ -72,11 +76,19 @@ public class SecurityConfiguration {
                         .successHandler(this.loginSuccess)
                         .failureHandler(this.loginFailure))
                 .addFilterAfter(new IpBlockFilter(this.ipBlocks, this.errors), CorsFilter.class)
-                .addFilterBefore(new SessionAccountFilter(this.users, this.settings, this.clock),
+                .addFilterBefore(new SessionAccountFilter(this.users, this.admins, this.settings, this.clock),
                         AuthorizationFilter.class)
                 .addFilterBefore(new ApiTokenFilter(this.tokens, this.errors), AuthorizationFilter.class)
                 .authorizeHttpRequests((requests) -> requests
                         .requestMatchers("/v1/me", "/v1/me/**").hasRole(AccountKind.USER.name())
+                        .requestMatchers(ADMIN_PATH + "/authentication/login").permitAll()
+                        .requestMatchers(ADMIN_PATH + "/metrics/**").hasAuthority(Permission.METRICS_VIEW.name())
+                        .requestMatchers(ADMIN_PATH + "/settings/**").hasAuthority(Permission.SETTINGS_EDIT.name())
+                        .requestMatchers(ADMIN_PATH + "/profiles/**").hasAuthority(Permission.PROFILES_DELETE.name())
+                        .requestMatchers(ADMIN_PATH + "/users/**").hasAuthority(Permission.USERS_MANAGE.name())
+                        .requestMatchers(ADMIN_PATH + "/ip-blocks/**").hasAuthority(Permission.IP_BLOCKS_MANAGE.name())
+                        .requestMatchers(ADMIN_PATH + "/admins/**").hasAuthority(Permission.ADMINS_MANAGE.name())
+                        .requestMatchers(ADMIN_PATH + "/**").hasRole(AccountKind.ADMIN.name())
                         .requestMatchers(AUTHENTICATION_PATH + "/session").authenticated()
                         .anyRequest().permitAll())
                 .exceptionHandling((handling) -> handling

@@ -1,7 +1,12 @@
 package io.canvasmc.noodle.database.entity;
 
+import io.canvasmc.noodle.security.authorization.Permission;
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.ForeignKey;
 import jakarta.persistence.GeneratedValue;
@@ -12,6 +17,9 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import java.time.Instant;
+import java.util.HashSet;
+import java.util.Set;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -45,6 +53,7 @@ public class AdminEntity {
     private String passwordHash;
 
     // the root admin has every permission and can't be disabled or deleted
+    @Setter(AccessLevel.NONE)
     @Column(nullable = false)
     private boolean root;
 
@@ -62,5 +71,25 @@ public class AdminEntity {
 
     @Column(name = "last_login_at")
     private @Nullable Instant lastLoginAt;
+
+    // not consulted for the root admin
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(
+            name = "noodle_admin_permissions",
+            joinColumns = @JoinColumn(
+                    name = "admin_id",
+                    foreignKey = @ForeignKey(name = "noodle_admin_permissions_admin_id_fkey")
+            )
+    )
+    @OnDelete(action = OnDeleteAction.CASCADE)
+    @Enumerated(EnumType.STRING)
+    @Column(name = "permission", nullable = false, length = 32)
+    private Set<Permission> permissions = new HashSet<>();
+
+    public static AdminEntity newRoot() {
+        final AdminEntity admin = new AdminEntity();
+        admin.root = true;
+        return admin;
+    }
 
 }

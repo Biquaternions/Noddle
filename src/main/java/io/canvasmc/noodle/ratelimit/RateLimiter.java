@@ -9,6 +9,7 @@ import io.canvasmc.noodle.settings.Setting;
 import io.canvasmc.noodle.settings.SettingsService;
 import io.github.bucket4j.Bucket;
 import io.github.bucket4j.ConsumptionProbe;
+import io.github.bucket4j.EstimationProbe;
 import io.github.bucket4j.TimeMeter;
 import java.time.Clock;
 import java.time.Duration;
@@ -47,14 +48,32 @@ public class RateLimiter {
      * @param subject who is counted, like an address or {@code user:42}
      */
     public void check(final Setting<RateLimit> setting, final String subject) throws RateLimitedException {
+        final ConsumptionProbe probe = this.bucket(setting, subject).tryConsumeAndReturnRemaining(1L);
+        if (!probe.isConsumed()) {
+            throw new RateLimitedException(Duration.ofNanos(probe.getNanosToWaitForRefill()));
+        }
+    }
+
+    /**
+     * Like {@link #check} without counting a use
+     */
+    public void checkAvailable(final Setting<RateLimit> setting, final String subject) throws RateLimitedException {
+        final EstimationProbe probe = this.bucket(setting, subject).estimateAbilityToConsume(1L);
+        if (!probe.canBeConsumed()) {
+            throw new RateLimitedException(Duration.ofNanos(probe.getNanosToWaitForRefill()));
+        }
+    }
+
+    public void record(final Setting<RateLimit> setting, final String subject) {
+        this.bucket(setting, subject).tryConsume(1L);
+    }
+
+    private Bucket bucket(final Setting<RateLimit> setting, final String subject) {
         final RateLimit limit = this.settings.get(setting);
         final Key key = new Key(setting.key(), subject);
         final Entry entry = this.buckets.asMap().compute(key, (ignored, current) ->
                 current != null && current.limit().equals(limit) ? current : this.newEntry(limit));
-        final ConsumptionProbe probe = entry.bucket().tryConsumeAndReturnRemaining(1L);
-        if (!probe.isConsumed()) {
-            throw new RateLimitedException(Duration.ofNanos(probe.getNanosToWaitForRefill()));
-        }
+        return entry.bucket();
     }
 
     private Entry newEntry(final RateLimit limit) {

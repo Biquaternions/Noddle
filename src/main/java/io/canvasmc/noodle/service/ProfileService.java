@@ -13,6 +13,7 @@ import io.canvasmc.noodle.settings.SettingsService;
 import io.canvasmc.noodle.storage.MissingBlobException;
 import io.canvasmc.noodle.storage.ProfileStorage;
 import io.canvasmc.noodle.types.ProfileContent;
+import io.canvasmc.noodle.types.Metric;
 import io.canvasmc.noodle.types.ProfilePage;
 import io.canvasmc.noodle.util.KeyCodec;
 import java.io.IOException;
@@ -54,6 +55,7 @@ public class ProfileService {
     private final Clock clock;
     private final UserRepository users;
     private final TransactionTemplate transactions;
+    private final StatsService stats;
 
     /**
      * Nothing is read from the body when the upload is refused for a setting or its length.
@@ -94,14 +96,16 @@ public class ProfileService {
         // the row first: one left without a blob is removed when it expires, a blob without a row never is
         final long id = Objects.requireNonNull(
                 this.profiles.save(this.newProfile(userId, address, length, header)).getId());
+        final String key;
         try {
-            final String key = this.keys.encode(id);
+            key = this.keys.encode(id);
             this.storage.put(id, bytes);
-            return key;
         } catch (final RuntimeException exception) {
             this.deleteRowQuietly(id);
             throw exception;
         }
+        this.countUpload(userId, length, header);
+        return key;
     }
 
     /**
@@ -136,6 +140,7 @@ public class ProfileService {
             LOGGER.error("Profile {} has a row but no blob", id, exception);
             throw notFound();
         }
+        this.stats.count(Metric.VIEWS);
         return new ProfileContent(size, content);
     }
 
@@ -146,23 +151,9 @@ public class ProfileService {
      */
     @Blocking
     public ProfilePage listOf(final long userId, final @Nullable String cursor, final int limit) throws ApiException {
-        final KeysetScrollPosition position;
-        if (cursor == null) {
-            position = ScrollPosition.keyset();
-        } else {
-            final OptionalLong before = this.keys.decode(cursor);
-            if (before.isEmpty()) {
-                throw new ApiException(ErrorCode.INVALID_REQUEST, "The cursor is not valid");
-            }
-            position = ScrollPosition.forward(Map.of("id", before.getAsLong()));
-        }
         final Window<ProfileEntity> page = this.profiles.findByUserIdAndExpiresAtAfterOrderByIdDesc(
-                userId, this.clock.instant(), position, Limit.of(limit));
-        if (!page.hasNext()) {
-            return new ProfilePage(page.getContent(), null);
-        }
-        final long last = Objects.requireNonNull(page.getContent().getLast().getId());
-        return new ProfilePage(page.getContent(), this.keys.encode(last));
+                userId, this.clock.instant(), this.position(cursor), Limit.of(limit));
+        return this.pageOf(page);
     }
 
     /**
@@ -196,6 +187,52 @@ public class ProfileService {
                 this.deleteStored(profile);
             }
         }
+    }
+
+    /**
+     * @param address ignored when {@code userId} is given
+     */
+    @Blocking
+    public ProfilePage listAll(final @Nullable Long userId, final @Nullable InetAddress address,
+            final @Nullable String cursor, final int limit) throws ApiException {
+        final KeysetScrollPosition position = this.position(cursor);
+        final Window<ProfileEntity> page;
+        if (userId != null) {
+            page = this.profiles.findByUserIdOrderByIdDesc(userId, position, Limit.of(limit));
+        } else if (address != null) {
+            page = this.profiles.findByUploaderIpOrderByIdDesc(address, position, Limit.of(limit));
+        } else {
+            page = this.profiles.findAllByOrderByIdDesc(position, Limit.of(limit));
+        }
+        return this.pageOf(page);
+    }
+
+    @Blocking
+    public void deleteAny(final String key) throws ApiException {
+        final OptionalLong decoded = this.keys.decode(key);
+        if (decoded.isEmpty()) {
+            throw notFound();
+        }
+        this.deleteStored(this.profiles.findById(decoded.getAsLong()).orElseThrow(ProfileService::notFound));
+    }
+
+    private KeysetScrollPosition position(final @Nullable String cursor) throws ApiException {
+        if (cursor == null) {
+            return ScrollPosition.keyset();
+        }
+        final OptionalLong before = this.keys.decode(cursor);
+        if (before.isEmpty()) {
+            throw new ApiException(ErrorCode.INVALID_REQUEST, "The cursor is not valid");
+        }
+        return ScrollPosition.forward(Map.of("id", before.getAsLong()));
+    }
+
+    private ProfilePage pageOf(final Window<ProfileEntity> page) {
+        if (!page.hasNext()) {
+            return new ProfilePage(page.getContent(), null);
+        }
+        final long last = Objects.requireNonNull(page.getContent().getLast().getId());
+        return new ProfilePage(page.getContent(), this.keys.encode(last));
     }
 
     private ProfileEntity newProfile(
@@ -240,6 +277,14 @@ public class ProfileService {
         return this.profiles.findByIdAndUserId(decoded.getAsLong(), userId).orElseThrow(ProfileService::notFound);
     }
 
+    private void countUpload(final @Nullable Long userId, final long length, final Header header) {
+        final String kind = userId == null ? "anonymous" : "registered";
+        this.stats.count(Metric.UPLOADS, kind, 1);
+        this.stats.count(Metric.UPLOAD_BYTES, kind, length);
+        this.stats.count(Metric.UPLOADS_BY_PLATFORM, orUnknown(header.getPlatformName()), 1);
+        this.stats.count(Metric.UPLOADS_BY_MINECRAFT, orUnknown(header.getMinecraftVersion()), 1);
+    }
+
     private void deleteStored(final ProfileEntity profile) {
         final long id = Objects.requireNonNull(profile.getId());
         if (profile.getStorage() == this.storage.type()) {
@@ -267,6 +312,10 @@ public class ProfileService {
             throw invalid("The body is shorter than its declared Content-Length");
         }
         return bytes;
+    }
+
+    private static String orUnknown(final String dimension) {
+        return dimension.isBlank() ? "unknown" : dimension;
     }
 
     private static ApiException invalid(final String message) {

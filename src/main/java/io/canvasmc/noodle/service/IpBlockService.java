@@ -105,6 +105,11 @@ public class IpBlockService {
         this.reload();
     }
 
+    @Blocking
+    public List<IpBlockEntity> list() {
+        return this.blocks.findAllByOrderByIdDesc();
+    }
+
     // the prefix block with the host bits zeroed
     private static @Nullable IPAddress parseNetwork(final String text) {
         final IPAddress parsed = new IPAddressString(text.strip()).getAddress();

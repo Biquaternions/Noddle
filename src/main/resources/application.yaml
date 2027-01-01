@@ -69,6 +69,10 @@ noodle:
   key-secret: ${NOODLE_KEY_SECRET:}
   # Required. Where the viewer is served, the only origin browsers may call the API from.
   viewer-url: ${NOODLE_VIEWER_URL:}
+  admin:
+    # The root admin, created on the first start only. Its password is changed in the panel afterwards.
+    username: ${NOODLE_ADMIN_USERNAME:}
+    password: ${NOODLE_ADMIN_PASSWORD:}
   storage:
     # s3 or disk
     type: ${NOODLE_STORAGE_TYPE:s3}
