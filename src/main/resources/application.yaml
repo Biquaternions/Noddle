@@ -50,6 +50,7 @@ spring:
 
 server:
   port: ${NOODLE_PORT:8080}
+  max-http-request-header-size: 32KB
   # The client address, scheme and host come from Forwarded or X-Forwarded-* when present, whoever sent them. Noodle
   # must only be reachable through a reverse proxy that overwrites these headers, see deploy/Caddyfile
   forward-headers-strategy: framework
@@ -88,3 +89,7 @@ noodle:
       secret-key: ${NOODLE_S3_SECRET_KEY:}
       # needed by most self-hosted stores
       path-style: ${NOODLE_S3_PATH_STYLE:false}
+
+logging:
+  level:
+    org.apache.coyote.http11.Http11Processor: warn
